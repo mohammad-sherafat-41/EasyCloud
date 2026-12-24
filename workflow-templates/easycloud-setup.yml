@@ -1,0 +1,37 @@
+name: EasyCloudSetup
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_mode:
+        description: Deployment target (docker, k8s, or vm)
+        required: true
+        default: docker
+        type: choice
+        options: [docker, k8s, vm]
+      domain:
+        description: Optional custom domain
+        required: false
+        default: ""
+      namespace:
+        description: Kubernetes namespace
+        required: false
+        default: easycloud
+      dry_run:
+        description: Preview without applying
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  easycloud-setup:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy EasyCloud
+        run: |
+          chmod +x deploy/easycloud-setup.sh
+          ARGS="--mode ${{ inputs.target_mode }} --namespace ${{ inputs.namespace }}"
+          if [ -n "${{ inputs.domain }}" ]; then ARGS="$ARGS --domain ${{ inputs.domain }}"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          ./deploy/easycloud-setup.sh $ARGS

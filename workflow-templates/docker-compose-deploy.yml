@@ -1,0 +1,26 @@
+name: Docker Compose Folder Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/app/**"
+      - ".github/workflows/compose-deploy.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+      - name: Sync & Deploy to easycloud-host
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "${{ secrets.DEPLOY_PORT || '9011' }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          rsync -az --delete --exclude '.git/' --exclude '.env' --exclude 'node_modules/' \
+            -e "ssh -p ${{ secrets.DEPLOY_PORT || '9011' }}" ./services/app/ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/"
+          ssh -p "${{ secrets.DEPLOY_PORT || '9011' }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "cd ${{ secrets.DEPLOY_PATH }} && docker compose up -d --build --remove-orphans"

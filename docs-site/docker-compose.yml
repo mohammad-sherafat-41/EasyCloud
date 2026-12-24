@@ -1,0 +1,24 @@
+services:
+  easycloud-docs:
+    image: nginx:alpine
+    container_name: easycloud-docs
+    restart: unless-stopped
+    read_only: true
+    cpus: 0.25
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8098:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    networks:
+      - docs_net
+
+networks:
+  docs_net:
+    driver: bridge

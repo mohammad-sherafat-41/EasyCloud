@@ -1,0 +1,30 @@
+name: Deploy Service (admin/user/parent/teacher × test/prod)
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Service name (admin, user, parent, teacher, worker)"
+        required: true
+        type: choice
+        options: [admin, user, parent, teacher, worker]
+      env:
+        description: "Target environment"
+        required: true
+        type: choice
+        options: [test, prod]
+
+jobs:
+  deploy:
+    runs-on: ${{ vars.RUNNER_OS || 'self-hosted' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy selected service & environment
+        run: |
+          SVC="${{ inputs.service }}"
+          ENV_NAME="${{ inputs.env }}"
+          SRC="./apps/${SVC}"
+          TARGET_DIR="/opt/projects/${GITHUB_REPOSITORY#*/}/${SVC}-${ENV_NAME}"
+          mkdir -p "$TARGET_DIR"
+          rsync -az --delete --exclude '.git/' --exclude '.env' --exclude 'node_modules/' "$SRC/" "$TARGET_DIR/"
+          cd "$TARGET_DIR" && docker compose up -d --build --remove-orphans

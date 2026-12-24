@@ -1,0 +1,31 @@
+name: Service modules and integration platform tests
+
+on:
+  push:
+    branches:
+      - main
+      - feature/service-modules-foundation
+    paths:
+      - "service_modules/**"
+      - "integration_platform/**"
+      - "schemas/**"
+      - "tests/**"
+      - ".github/workflows/service-modules-tests.yml"
+  pull_request:
+    paths:
+      - "service_modules/**"
+      - "integration_platform/**"
+      - "schemas/**"
+      - "tests/**"
+      - ".github/workflows/service-modules-tests.yml"
+
+jobs:
+  unit-tests:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run service and integration platform tests
+        run: python -m unittest discover -s tests -v

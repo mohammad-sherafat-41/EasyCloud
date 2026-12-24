@@ -1,0 +1,24 @@
+id: android_apk_build
+namespace: mini_cloud.builds
+
+description: Build a pinned Android commit in an isolated Kubernetes Job.
+
+inputs:
+  - id: source_id
+    type: STRING
+  - id: commit_sha
+    type: STRING
+
+tasks:
+  - id: submit_kubernetes_job
+    type: io.kestra.plugin.core.http.Request
+    uri: "{{ secret('MINICLOUD_JOB_API_URL') }}/api/build-jobs"
+    method: POST
+    contentType: application/json
+    headers:
+      Authorization: "Bearer {{ secret('MINICLOUD_JOB_API_TOKEN') }}"
+    body: |
+      {
+        "source_id": "{{ inputs.source_id }}",
+        "commit_sha": "{{ inputs.commit_sha }}"
+      }

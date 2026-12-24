@@ -1,0 +1,17 @@
+[Unit]
+Description=Mini-Cloud passive Git source poll
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=mini-cloud
+Group=mini-cloud
+WorkingDirectory=/opt/apps/server-dashboard
+EnvironmentFile=/etc/mini-cloud/mini-cloud.env
+ExecStart=/opt/apps/server-dashboard/.venv/bin/python -m service_modules.scheduler
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/apps/server-dashboard/artifacts /opt/apps/server-dashboard

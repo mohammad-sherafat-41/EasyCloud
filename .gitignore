@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.jks
+*.apk
+actions-cache.json
+repos-cache.json
+projects.json
+n8n_data/
+
+# Dashboard identity database (never commit credentials or sessions)
+dashboard.sqlite3
+dashboard.sqlite3-shm
+dashboard.sqlite3-wal
+__pycache__/
+*.pyc

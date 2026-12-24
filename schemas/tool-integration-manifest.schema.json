@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minicloud.local/schemas/tool-integration-manifest.schema.json",
+  "title": "Mini-Cloud Tool Integration Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "category", "integrationMode", "capabilities"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,79}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "maxLength": 1000 },
+    "category": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "provider": { "type": "string", "maxLength": 120 },
+    "version": { "type": "string", "maxLength": 80 },
+    "integrationMode": { "enum": ["api", "api_ui", "proxy", "cli"] },
+    "adapter": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "endpoints": {
+      "type": "object",
+      "properties": {
+        "api": { "type": "string", "format": "uri" },
+        "ui": { "type": "string", "format": "uri" },
+        "health": { "type": "string", "format": "uri" },
+        "webhook": { "type": "string", "format": "uri" }
+      },
+      "additionalProperties": false
+    },
+    "credentialRef": { "type": "string", "maxLength": 200 },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "operation", "permission"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,119}$" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "operation": { "enum": ["read", "write", "destructive"] },
+          "permission": { "type": "string", "minLength": 1 },
+          "inputSchema": { "type": "object" },
+          "outputSchema": { "type": "object" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "healthCheck": { "type": "object" },
+    "navigation": { "type": "object" },
+    "documentationUrl": { "type": "string", "format": "uri" }
+  }
+}

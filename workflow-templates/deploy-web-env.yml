@@ -1,0 +1,27 @@
+name: Deploy Web (test/prod)
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target environment"
+        required: true
+        type: choice
+        options: [test, prod]
+  push:
+    branches: [main]
+    paths: ["apps/web/**", ".github/workflows/deploy-web-*.yml"]
+
+jobs:
+  deploy:
+    runs-on: ${{ vars.RUNNER_OS || 'self-hosted' }}
+    env:
+      TARGET_ENV: ${{ inputs.env || (github.ref_name == 'prod' && 'prod' || 'test') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Web container stack
+        run: |
+          TARGET_DIR="/opt/projects/${GITHUB_REPOSITORY#*/}/web-${TARGET_ENV}"
+          mkdir -p "$TARGET_DIR"
+          rsync -az --delete --exclude '.git/' --exclude '.env' --exclude 'node_modules/' ./apps/web/ "$TARGET_DIR/"
+          cd "$TARGET_DIR" && docker compose up -d --build --remove-orphans

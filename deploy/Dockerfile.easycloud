@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+    git curl ca-certificates openssl && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY dashboard/requirements.txt /app/dashboard/requirements.txt
+RUN pip install --no-cache-dir -r /app/dashboard/requirements.txt
+
+COPY dashboard /app/dashboard
+COPY service_modules /app/service_modules
+COPY integration_platform /app/integration_platform
+COPY workflow-templates /app/workflow-templates
+
+ENV PYTHONUNBUFFERED=1
+ENV DASHBOARD_DB_PATH=/data/dashboard.sqlite3
+ENV SERVICE_MODULES_DB_PATH=/data/services.sqlite3
+
+EXPOSE 8090
+VOLUME ["/data"]
+CMD ["python3", "/app/dashboard/server.py"]

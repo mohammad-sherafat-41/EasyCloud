@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll registered Mini-Cloud Git sources every two minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=2min
+Persistent=true
+RandomizedDelaySec=15s
+Unit=mini-cloud-git-poll.service
+
+[Install]
+WantedBy=timers.target

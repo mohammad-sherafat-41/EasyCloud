@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>راهنمای کاربری ابرآسان (EasyCloud Docs)</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+<style>
+  :root, html[data-theme="light"] {
+    --bg: #f8f9fa; --surface: #ffffff; --sub: #f1f3f4; --border: #dadce0;
+    --text: #202124; --muted: #5f6368; --accent: #1a73e8; --accent-soft: #e8f0fe;
+    --ok: #137333; --ok-bg: #e6f4ea; --code-bg: #f1f3f4;
+    --shadow: 0 1px 2px rgba(60,64,67,.12), 0 1px 3px 1px rgba(60,64,67,.06);
+  }
+  html[data-theme="dark"] {
+    --bg: #17181c; --surface: #202124; --sub: #2c2e33; --border: #3c4043;
+    --text: #e8eaed; --muted: #9aa0a6; --accent: #8ab4f8; --accent-soft: rgba(138,180,248,.16);
+    --ok: #81c995; --ok-bg: rgba(129,201,149,.16); --code-bg: #17181c;
+    --shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Vazirmatn", system-ui, -apple-system, sans-serif;
+    font-size: 14px; line-height: 1.75;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20; background: var(--surface);
+    border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
+    padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 8px; color: #fff; font-weight: 800;
+    background: linear-gradient(135deg, #4285f4, #1a73e8);
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .search-box {
+    flex: 1; max-width: 360px; min-width: 180px; background: var(--sub);
+    border-radius: 24px; padding: 5px 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .search-box input {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    font-family: inherit; font-size: 13px; outline: none;
+  }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 6px; padding: 6px 12px; font-family: inherit; font-size: 12.5px;
+    cursor: pointer; text-decoration: none; font-weight: 500;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  html[data-theme="dark"] .btn.primary { color: #202124; }
+  .layout { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 260px 1fr; gap: 20px; padding: 20px; }
+  aside {
+    position: sticky; top: 76px; align-self: start; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px; box-shadow: var(--shadow);
+  }
+  aside a {
+    display: block; padding: 8px 12px; border-radius: 18px; color: var(--text);
+    text-decoration: none; font-size: 13px; font-weight: 500; margin-bottom: 2px;
+  }
+  aside a:hover, aside a.active { background: var(--accent-soft); color: var(--accent); }
+  main { min-width: 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 20px 24px; margin-bottom: 18px; box-shadow: var(--shadow);
+  }
+  h1, h2 { margin-top: 0; }
+  h2 { font-size: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); color: var(--accent); }
+  h3 { font-size: 14.5px; margin: 16px 0 6px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 600; background: var(--ok-bg); color: var(--ok); }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
+  .step { background: var(--sub); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .step strong { color: var(--accent); display: block; margin-bottom: 4px; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; overflow: auto; direction: ltr; text-align: left; font-size: 12.5px;
+  }
+  code { background: var(--sub); padding: 2px 6px; border-radius: 4px; font-size: 12.5px; direction: ltr; display: inline-block; }
+  ul { padding-inline-start: 20px; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; padding: 12px; }
+    aside { position: static; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#intro">
+    <div class="logo">EA</div>
+    <div>
+      <strong id="hdrTitle">ابرآسان · EasyCloud</strong>
+      <div id="hdrSub" style="font-size:11px;color:var(--muted)">راهنمای جامع کاربری داشبورد و زیرساخت</div>
+    </div>
+  </a>
+  <div class="search-box">
+    <span>⌕</span>
+    <input id="docSearch" type="search" placeholder="جستجو در راهنما... / Search docs..." oninput="filterDocs(this.value)" />
+  </div>
+  <div class="actions">
+    <button class="btn" onclick="toggleTheme()" id="themeBtn">◐ تم</button>
+    <button class="btn" onclick="toggleLang()" id="langBtn">EN</button>
+    <a class="btn primary" href="/">ورود به داشبورد ↗</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="toc">
+    <a href="#intro" class="active" data-fa="۱. معرفی ابرآسان" data-en="1. Overview">۱. معرفی ابرآسان</a>
+    <a href="#auth" data-fa="۲. ورود، ثبت‌نام و دسترسی‌ها" data-en="2. Auth, Approval & Tenants">۲. ورود، ثبت‌نام و دسترسی‌ها</a>
+    <a href="#wizard" data-fa="۳. ویزارد ساخت و استقرار اپ" data-en="3. Create & Deploy Wizard">۳. ویزارد ساخت و استقرار اپ</a>
+    <a href="#workflows" data-fa="۴. Workflow و Secretهای مجزا" data-en="4. Workflows & Secrets">۴. Workflow و Secretهای مجزا</a>
+    <a href="#runners" data-fa="۵. رانرها و فایل‌های APK" data-en="5. Runners & Artifacts">۵. رانرها و فایل‌های APK</a>
+    <a href="#ai-mail" data-fa="۶. MCP، n8n و سرویس ایمیل" data-en="6. MCP, n8n & Secure Mail">۶. MCP، n8n و سرویس ایمیل</a>
+  </aside>
+
+  <main>
+    <section class="card doc-sec" id="intro">
+      <h2 data-fa="۱. معرفی ابرآسان (EasyCloud)" data-en="1. EasyCloud Overview">۱. معرفی ابرآسان (EasyCloud)</h2>
+      <p data-fa="ابرآسان یک کنترل‌پنل یکپارچه برای مدیریت پروژه‌ها، استقرار سرویس‌ها روی Kubernetes (k3s) و Docker، اجرای Workflowها و اتصال ابزارهای هوش مصنوعی (MCP / n8n) است." data-en="EasyCloud (AbrAsan) is a unified control plane for managing projects, deploying isolated workloads on Kubernetes (k3s) and Docker, running workflows, and connecting AI agents via MCP & n8n.">
+        ابرآسان یک کنترل‌پنل یکپارچه برای مدیریت پروژه‌ها، استقرار سرویس‌ها روی Kubernetes (k3s) و Docker، اجرای Workflowها و اتصال ابزارهای هوش مصنوعی (MCP / n8n) است.
+      </p>
+      <p><span class="badge">HTTPS Let's Encrypt</span> <span class="badge">k3s Ready</span> <span class="badge">Isolated Containers</span></p>
+      <ul>
+        <li data-fa="آدرس داشبورد: https://cloud.example.com/" data-en="Dashboard URL: https://cloud.example.com/">آدرس داشبورد: <code>https://cloud.example.com/</code></li>
+        <li data-fa="ایزوله‌سازی کامل: هر سرویس با محدودیت CPU/RAM و فضای ذخیره‌سازی مجزا (PVC یا Volume اختصاصی) مستقر می‌شود." data-en="Full isolation: every service runs in an isolated container with CPU/RAM limits and dedicated storage (PVC or Docker volume).">ایزوله‌سازی کامل: هر سرویس با محدودیت CPU/RAM و فضای ذخیره‌سازی مجزا (PVC یا Volume اختصاصی) مستقر می‌شود.</li>
+      </ul>
+    </section>
+
+    <section class="card doc-sec" id="auth">
+      <h2 data-fa="۲. ورود، ثبت‌نام و مدیریت دسترسی‌ها" data-en="2. Login, Pending Approval & Tenants">۲. ورود، ثبت‌نام و مدیریت دسترسی‌ها</h2>
+      <ul>
+        <li data-fa="ثبت‌نام کاربران جدید نیازمند وارد کردن نام کاربری، ایمیل معتبر و شماره موبایل است." data-en="New user registration requires username, valid email, and mobile number.">ثبت‌نام کاربران جدید نیازمند وارد کردن <strong>نام کاربری، ایمیل معتبر و شماره موبایل</strong> است.</li>
+        <li data-fa="کاربر جدید در وضعیت Pending قرار می‌گیرد و تا تایید ادمین در بخش «مدیریت کاربران» اجازه ورود ندارد." data-en="New accounts start in Pending state and cannot sign in until an admin clicks Approve in Users & Access.">کاربر جدید در وضعیت <strong>Pending</strong> قرار می‌گیرد و تا تایید ادمین در بخش <strong>مدیریت کاربران</strong> اجازه ورود ندارد.</li>
+        <li data-fa="سطوح دسترسی (RBAC): admin، operator و viewer — به‌همراه ساختار Tenant ← Projects برای دسته‌بندی سازمان‌ها." data-en="RBAC roles: admin, operator, viewer — plus Tenant -> Projects hierarchy for multi-tenant grouping.">سطوح دسترسی (RBAC): <code>admin</code>، <code>operator</code> و <code>viewer</code> — به‌همراه ساختار <strong>Tenant → Projects</strong>.</li>
+      </ul>
+    </section>
+
+    <section class="card doc-sec" id="wizard">
+      <h2 data-fa="۳. ویزارد ۶ مرحله‌ای ساخت و استقرار اپ" data-en="3. 6-Step Create & Deploy App Wizard">۳. ویزارد ۶ مرحله‌ای ساخت و استقرار اپ</h2>
+      <p data-fa="از نمای کلی روی دکمه «Create & Deploy App Wizard» کلیک کنید و ۶ مرحله زیر را به‌سادگی با کلیک پیش ببرید:" data-en="Click 'Create & Deploy App Wizard' from Overview and walk through the 6 guided steps:">
+        از نمای کلی روی دکمه <strong>Create &amp; Deploy App Wizard</strong> کلیک کنید و ۶ مرحله زیر را پیش ببرید:
+      </p>
+      <div class="steps">
+        <div class="step"><strong>۱. Git Org</strong>اتصال اکانت/Org گیت‌هاب یا انتخاب از کش مخازن</div>
+        <div class="step"><strong>۲. منبع (Source)</strong>مخزن گیت + پوشه (پیش‌فرض <code>.</code>)، ایمیج Docker یا پکیج/Helm</div>
+        <div class="step"><strong>۳. دامنه و تنظیمات</strong>نام سرویس، Tenant، دامنه دلخواه، پورت و Secretهای مجزا</div>
+        <div class="step"><strong>۴. هدف و فضا</strong>انتخاب کلاستر Kubernetes (k3s) یا VM Compose + حجم Storage</div>
+        <div class="step"><strong>۵. Workflowها</strong>انتخاب Workflowهای ذخیره‌شده در ابرآسان و شرط شاخه/پوشه</div>
+        <div class="step"><strong>۶. ساخت و اجرا</strong>پیش‌نمایش Manifest (PVC + Deployment + Service + Ingress) و اجرا</div>
+      </div>
+    </section>
+
+    <section class="card doc-sec" id="workflows">
+      <h2 data-fa="۴. ذخیره Workflow و Secretها در ابرآسان" data-en="4. Mini Cloud Workflow Storage & Repo Secrets">۴. ذخیره Workflow و Secretها در ابرآسان</h2>
+      <ul>
+        <li data-fa="فایل‌های YAML در حافظه ابرآسان ذخیره می‌شوند و داخل مخزن گیت (.github/workflows/) نوشته نمی‌شوند." data-en="Workflow YAML files are stored in EasyCloud storage, never inside your repository's .github/workflows/ folder.">فایل‌های YAML در حافظه ابرآسان (<code>storage/workflows/</code>) ذخیره می‌شوند و داخل مخزن گیت نوشته <strong>نمی‌شوند</strong>.</li>
+        <li data-fa="تنظیمات اتصال هر مخزن در config.json و Secretهای آن در فایل مجزای secrets.json (با دسترسی 0600) نگهداری می‌شوند." data-en="Per-repo bindings live in config.json and secrets live separately in secrets.json (chmod 0600); secret values are never returned via API.">تنظیمات هر مخزن در <code>config.json</code> و Secretهای آن در فایل مجزای <code>secrets.json</code> (دسترسی <code>0600</code>) نگهداری می‌شوند و مقدار Secret هرگز در پاسخ API نمایش داده نمی‌شود.</li>
+      </ul>
+    </section>
+
+    <section class="card doc-sec" id="runners">
+      <h2 data-fa="۵. رانرها و مدیریت خروجی‌ها (APK / Drafts)" data-en="5. Runners & APK/Artifact Management">۵. رانرها و مدیریت خروجی‌ها (APK / Drafts)</h2>
+      <ul>
+        <li data-fa="رانر Self-Hosted روی سرور فعال است و همچنین Passive Runner امکان همگام‌سازی و اجرای دستی هر سرویس را بدون نیاز به polling فراهم می‌کند." data-en="Both the GitHub Self-Hosted Runner and Passive Runner are available for automated CI or manual on-demand execution.">رانر <strong>Self-Hosted</strong> و <strong>Passive Runner</strong> برای اجرای خودکار یا دستی (<code>docker-deploy</code>، <code>k8s-deploy</code>، <code>android-apk</code>، <code>node-build</code>) آماده هستند.</li>
+        <li data-fa="فایل‌های APK و خروجی‌های ساخته‌شده از بخش «فایل‌های APK و Draftها» قابل دانلود مجاز و حذف نسخه‌های قدیمی هستند." data-en="Generated APKs and drafts can be downloaded or pruned from the Artifacts panel.">فایل‌های APK و خروجی‌های ساخته‌شده از بخش <strong>فایل‌های APK و Draftها</strong> قابل دانلود و پاک‌سازی هستند.</li>
+      </ul>
+    </section>
+
+    <section class="card doc-sec" id="ai-mail">
+      <h2 data-fa="۶. هوش مصنوعی (MCP / n8n) و سرویس ایمیل امن" data-en="6. AI (MCP / n8n) & Secure Outbound Mail">۶. هوش مصنوعی (MCP / n8n) و سرویس ایمیل امن</h2>
+      <ul>
+        <li data-fa="آدرس MCP برای اتصال ChatGPT، Claude و Gemini:" data-en="MCP endpoint for ChatGPT, Claude & Gemini:">آدرس MCP: <code>https://cloud.example.com/mcp</code></li>
+        <li data-fa="پنل اتوماسیون n8n:" data-en="n8n automation portal:">پنل n8n: <code>https://cloud.example.com/n8n/</code></li>
+        <li data-fa="سرویس ایمیل امن (SMTP TLS): از بخش تنظیمات کاربری می‌توانید سرور SMTP (پورت 587 STARTTLS یا 465 SSL) را برای ارسال خودکار کد ریست رمز و هشدار ثبت‌نام کاربران جدید فعال کنید." data-en="Secure Mail (SMTP TLS): configure SMTP (587 STARTTLS or 465 SSL) in User Preferences for password resets and pending-user admin alerts.">سرویس ایمیل امن (<strong>SMTP TLS</strong>): از بخش <strong>تنظیمات کاربری</strong> می‌توانید SMTP را برای ارسال کد ریست رمز و هشدار کاربران جدید فعال کنید.</li>
+      </ul>
+<pre>{
+  "mcpServers": {
+    "easycloud": {
+      "url": "https://cloud.example.com/mcp",
+      "headers": { "Authorization": "Bearer &lt;YOUR_MCP_KEY&gt;" }
+    }
+  }
+}</pre>
+    </section>
+  </main>
+</div>
+
+<script>
+let LANG = localStorage.getItem("docs_lang") || "fa";
+let THEME = localStorage.getItem("docs_theme") || "light";
+function applyDocsPrefs() {
+  document.documentElement.setAttribute("data-theme", THEME);
+  document.documentElement.setAttribute("lang", LANG);
+  document.documentElement.setAttribute("dir", LANG === "fa" ? "rtl" : "ltr");
+  document.getElementById("langBtn").textContent = LANG === "fa" ? "EN" : "FA";
+  document.querySelectorAll("[data-fa]").forEach(el => {
+    const val = el.getAttribute("data-" + LANG);
+    if (val) el.textContent = val;
+  });
+}
+function toggleTheme() { THEME = THEME === "light" ? "dark" : "light"; localStorage.setItem("docs_theme", THEME); applyDocsPrefs(); }
+function toggleLang() { LANG = LANG === "fa" ? "en" : "fa"; localStorage.setItem("docs_lang", LANG); applyDocsPrefs(); }
+function filterDocs(q) {
+  const s = (q || "").trim().toLowerCase();
+  document.querySelectorAll(".doc-sec").forEach(sec => {
+    sec.style.display = (!s || sec.textContent.toLowerCase().includes(s)) ? "block" : "none";
+  });
+}
+applyDocsPrefs();
+</script>
+</body>
+</html>

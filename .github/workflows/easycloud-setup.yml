@@ -1,0 +1,73 @@
+name: EasyCloudSetup
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_mode:
+        description: Deployment target (docker, k8s, or vm)
+        required: true
+        default: docker
+        type: choice
+        options:
+          - docker
+          - k8s
+          - vm
+      target_host:
+        description: Optional remote SSH target (user@host); leave empty for local runner host
+        required: false
+        default: ""
+      domain:
+        description: Optional custom domain (e.g. cloud.example.com)
+        required: false
+        default: ""
+      namespace:
+        description: Kubernetes namespace (for k8s mode)
+        required: false
+        default: easycloud
+      port:
+        description: Service port
+        required: false
+        default: "8090"
+      dry_run:
+        description: Preview manifests/commands without applying
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  easycloud-setup:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout EasyCloud
+        uses: actions/checkout@v4
+
+      - name: Validate setup script and run unit tests
+        run: |
+          bash -n deploy/easycloud-setup.sh
+          python3 -m unittest discover -s tests -q
+
+      - name: Deploy EasyCloud locally on runner target
+        if: ${{ inputs.target_host == '' }}
+        run: |
+          chmod +x deploy/easycloud-setup.sh
+          ARGS="--mode ${{ inputs.target_mode }} --port ${{ inputs.port }} --namespace ${{ inputs.namespace }}"
+          if [ -n "${{ inputs.domain }}" ]; then ARGS="$ARGS --domain ${{ inputs.domain }}"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          ./deploy/easycloud-setup.sh $ARGS
+
+      - name: Deploy EasyCloud over SSH to remote VM/cluster
+        if: ${{ inputs.target_host != '' }}
+        env:
+          SSH_KEY: ${{ secrets.TARGET_SSH_KEY }}
+          SSH_PORT: ${{ vars.TARGET_SSH_PORT || '22' }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/target_key && chmod 600 ~/.ssh/target_key
+          rsync -az --delete -e "ssh -i ~/.ssh/target_key -p $SSH_PORT -o StrictHostKeyChecking=accept-new" \
+            dashboard service_modules integration_platform workflow-templates deploy \
+            "${{ inputs.target_host }}:/opt/easycloud-src/"
+          ARGS="--mode ${{ inputs.target_mode }} --port ${{ inputs.port }} --namespace ${{ inputs.namespace }}"
+          if [ -n "${{ inputs.domain }}" ]; then ARGS="$ARGS --domain ${{ inputs.domain }}"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          ssh -i ~/.ssh/target_key -p "$SSH_PORT" "${{ inputs.target_host }}" \
+            "cd /opt/easycloud-src && chmod +x deploy/easycloud-setup.sh && ./deploy/easycloud-setup.sh $ARGS"
