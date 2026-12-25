@@ -1291,4 +1291,6 @@ if __name__ == "__main__":
     service_store.initialize()
     service_artifacts.initialize()
     repo_automation.initialize()
-    ThreadingHTTPServer(("127.0.0.1", 8090), Handler).serve_forever()
+    bind_host = os.environ.get("EASYCLOUD_HOST", "127.0.0.1")
+    bind_port = int(os.environ.get("EASYCLOUD_PORT", "8090"))
+    ThreadingHTTPServer((bind_host, bind_port), Handler).serve_forever()
