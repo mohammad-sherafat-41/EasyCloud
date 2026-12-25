@@ -2,6 +2,10 @@
 
 Infrastructure automation, Projects/Services Dashboard, MCP Server, n8n AI workflow automation, and AI agent connector guides (`ChatGPT`, `Claude`, `Gemini`) for `easycloud-host`.
 
+## Dashboard UI Guide & Screenshots
+
+See [Dashboard UI Guide](docs/ui-guide.md) for visual walkthroughs and screenshots of the Overview, 4-level Card-First App Workspace, Namespace selector, and Resource Management cards.
+
 
 ## Dashboard access control
 
