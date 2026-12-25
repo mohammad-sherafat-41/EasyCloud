@@ -14,6 +14,8 @@ COPY integration_platform /app/integration_platform
 COPY workflow-templates /app/workflow-templates
 
 ENV PYTHONUNBUFFERED=1
+ENV EASYCLOUD_HOST=0.0.0.0
+ENV EASYCLOUD_PORT=8090
 ENV DASHBOARD_DB_PATH=/data/dashboard.sqlite3
 ENV SERVICE_MODULES_DB_PATH=/data/services.sqlite3
 
