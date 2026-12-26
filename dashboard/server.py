@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hmac
 import json
 import os
 import re
@@ -6,10 +7,14 @@ import subprocess
 import urllib.parse
 import urllib.request
 import uuid
+import queue
 import sys
 from http.cookies import SimpleCookie
 from integrations_db import initialize as initialize_integrations_db, add_integration, list_integrations, remove_integration, add_runner, list_runners, remove_runner, dispatch as dispatch_runner
-from auth_db import initialize as initialize_auth_db, create_session, get_session, revoke_session, list_users, create_user, update_user, list_audit, audit, can
+from auth_db import initialize as initialize_auth_db, create_session, get_session, revoke_session, get_user_by_username, list_users, create_user, update_user, list_audit, audit, can
+import agent_db
+import agent_orchestrator
+import llm_client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
@@ -320,6 +325,76 @@ HTML = """<!doctype html>
   </div>
   <div class="card"><h2>کانتینرهای Docker</h2><table id="docker"></table></div>
   <div class="card"><h2>آخرین وضعیت GitHub Actions</h2><div id="actions"></div></div>
+  </div>
+
+  <div id="agenticView" style="display:none">
+    <div class="agent-layout">
+      <div class="agent-panel">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <strong id="agSessionsTitle">نشست‌های هوشمند</strong>
+          <button onclick="createNewAgentSession()">+ جدید</button>
+        </div>
+        <select id="agProviderSel" style="width:100%"></select>
+        <button class="secondary" onclick="openProviderModal()" id="agProviderCfgBtn">تنظیمات مدل AI</button>
+        <div id="agSessionsList" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:52vh"></div>
+      </div>
+
+      <div class="agent-panel">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <strong id="agWorkspaceTitle">فرماندهی ابری MCP</strong>
+          <span id="agStatusBadge" class="sub" style="margin:0">idle</span>
+        </div>
+        <div class="row" id="agChips" style="margin:0"></div>
+        <div class="agent-stream" id="agStream"></div>
+        <div class="row" style="margin:0">
+          <input id="agPromptInput" style="flex:1" placeholder="دستور مدیریت سرور، Kubernetes، استقرار یا ساخت APK..." onkeydown="if(event.key==='Enter')sendAgentPrompt()" />
+          <button onclick="sendAgentPrompt()" id="agSendBtn">ارسال</button>
+          <button class="danger" onclick="cancelAgentTurn()" id="agCancelBtn" style="display:none">توقف</button>
+        </div>
+      </div>
+
+      <div class="agent-panel">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <strong id="agInspectorTitle">وضعیت لحظه‌ای کلاستر و MCP</strong>
+          <button class="secondary" onclick="refreshInspector()">↻</button>
+        </div>
+        <div id="agInspectorBody" class="sub" style="font-size:12px;line-height:1.7">...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="aiProviderModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0;color:#38bdf8">تنظیمات ارائه‌دهنده LLM</h2>
+        <button class="secondary" onclick="closeProviderModal()">✕</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="provName" placeholder="Name (e.g. OpenAI / Local Ollama)" style="flex:1" />
+        <select id="provType">
+          <option value="openai">OpenAI / Compatible</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="ollama">Ollama (Local)</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="provModel" placeholder="Model (e.g. gpt-4o-mini, claude-3-5-sonnet-latest, gemini-2.5-flash)" style="flex:1" dir="ltr" />
+      </div>
+      <div class="row">
+        <input id="provBaseUrl" placeholder="Base URL (optional)" style="flex:1" dir="ltr" />
+      </div>
+      <div class="row">
+        <input id="provApiKey" type="password" placeholder="API Key (encrypted in SQLite)" style="flex:1" dir="ltr" />
+      </div>
+      <div class="row">
+        <button onclick="saveProvider()">ذخیره</button>
+        <button class="secondary" onclick="testDraftProvider()">تست اتصال</button>
+        <span id="provMsg" class="sub" style="margin:0"></span>
+      </div>
+      <table id="provTable" style="margin-top:10px"></table>
+    </div>
+  </div>
 
 <script>
 const I18N = {
@@ -692,6 +767,224 @@ async function submitAndroidBuild(){
 }
 loadStatus(); loadProjects(); loadArtifacts(); loadAiSettings(); loadUsers(); loadIntegrationsAndRunners(); loadAutomation();
 setInterval(loadStatus, 15000);
+
+let VIEW_MODE = localStorage.getItem("dash_view_mode") || "classic";
+let AG_SESSION_ID = null;
+let AG_ES = null;
+let AG_STREAM_BUBBLE = null;
+
+function setViewMode(mode) {
+  VIEW_MODE = mode === "agentic" ? "agentic" : "classic";
+  localStorage.setItem("dash_view_mode", VIEW_MODE);
+  document.getElementById("classicView").style.display = VIEW_MODE === "classic" ? "" : "none";
+  document.getElementById("agenticView").style.display = VIEW_MODE === "agentic" ? "" : "none";
+  document.getElementById("btnClassicMode").classList.toggle("active", VIEW_MODE === "classic");
+  document.getElementById("btnAgenticMode").classList.toggle("active", VIEW_MODE === "agentic");
+  if (VIEW_MODE === "agentic") {
+    loadAgentProviders();
+    loadAgentSessions();
+    refreshInspector();
+  }
+}
+function useQuickPrompt(text) {
+  document.getElementById("agPromptInput").value = text;
+  sendAgentPrompt();
+}
+async function loadAgentProviders() {
+  const r = await fetch("/api/agent/providers");
+  if (!r.ok) return;
+  const d = await r.json();
+  const sel = document.getElementById("agProviderSel");
+  const list = d.providers || [];
+  sel.innerHTML = list.length
+    ? list.map(p => `<option value="${p.id}">${p.name} (${p.provider_type}/${p.model})</option>`).join("")
+    : (d.env_fallback ? `<option value="">Environment Provider (.env)</option>` : `<option value="">-- Configure AI Provider --</option>`);
+  const tbl = document.getElementById("provTable");
+  if (tbl) {
+    tbl.innerHTML = "<tr><th>Name</th><th>Type</th><th>Model</th><th></th></tr>" +
+      list.map(p => `<tr><td>${p.name}</td><td>${p.provider_type}</td><td>${p.model}</td><td><button class="danger" onclick="deleteProvider(${p.id})">✕</button></td></tr>`).join("");
+  }
+}
+function openProviderModal() { document.getElementById("aiProviderModal").style.display = "grid"; loadAgentProviders(); }
+function closeProviderModal() { document.getElementById("aiProviderModal").style.display = "none"; }
+async function saveProvider() {
+  const body = {
+    name: document.getElementById("provName").value.trim(),
+    provider_type: document.getElementById("provType").value,
+    model: document.getElementById("provModel").value.trim(),
+    base_url: document.getElementById("provBaseUrl").value.trim(),
+    api_key: document.getElementById("provApiKey").value.trim(),
+    is_default: true
+  };
+  const r = await fetch("/api/agent/providers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  document.getElementById("provMsg").textContent = r.ok ? "Saved!" : (d.error || "Error");
+  if (r.ok) { document.getElementById("provApiKey").value = ""; loadAgentProviders(); }
+}
+async function testDraftProvider() {
+  document.getElementById("provMsg").textContent = "Testing...";
+  const body = {
+    provider_type: document.getElementById("provType").value,
+    model: document.getElementById("provModel").value.trim(),
+    base_url: document.getElementById("provBaseUrl").value.trim(),
+    api_key: document.getElementById("provApiKey").value.trim()
+  };
+  const r = await fetch("/api/agent/providers/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  document.getElementById("provMsg").textContent = d.ok ? ("OK: " + (d.reply || "connected")) : ("Failed: " + (d.error || "error"));
+}
+async function deleteProvider(id) {
+  await fetch("/api/agent/providers?id=" + id, { method: "DELETE" });
+  loadAgentProviders();
+}
+async function loadAgentSessions() {
+  const r = await fetch("/api/agent/sessions");
+  if (!r.ok) return;
+  const d = await r.json();
+  const list = d.sessions || [];
+  const el = document.getElementById("agSessionsList");
+  el.innerHTML = list.map(s => `<div class="sess-item ${s.id === AG_SESSION_ID ? "active" : ""}" onclick="selectAgentSession('${s.id}')"><span>${s.title}</span><button class="secondary" style="padding:2px 6px" onclick="event.stopPropagation();deleteAgentSession('${s.id}')">✕</button></div>`).join("");
+  if (!AG_SESSION_ID && list.length) selectAgentSession(list[0].id);
+}
+async function createNewAgentSession() {
+  const pid = document.getElementById("agProviderSel").value;
+  const r = await fetch("/api/agent/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: LANG === "fa" ? "نشست جدید" : "New Agent Session", provider_id: pid ? Number(pid) : null }) });
+  const d = await r.json();
+  if (r.ok && d.session) { AG_SESSION_ID = d.session.id; await loadAgentSessions(); selectAgentSession(d.session.id); }
+}
+async function deleteAgentSession(id) {
+  await fetch("/api/agent/sessions/" + id, { method: "DELETE" });
+  if (AG_SESSION_ID === id) { AG_SESSION_ID = null; document.getElementById("agStream").innerHTML = ""; }
+  loadAgentSessions();
+}
+async function selectAgentSession(id) {
+  AG_SESSION_ID = id;
+  const r = await fetch("/api/agent/sessions/" + id);
+  if (!r.ok) return;
+  const d = await r.json();
+  renderAgentHistory(d);
+  connectAgentStream(id);
+  loadAgentSessions();
+}
+function renderAgentHistory(d) {
+  const box = document.getElementById("agStream");
+  box.innerHTML = "";
+  AG_STREAM_BUBBLE = null;
+  const tcByMsg = {};
+  for (const tc of (d.tool_calls || [])) {
+    (tcByMsg[tc.message_id || 0] = tcByMsg[tc.message_id || 0] || []).push(tc);
+  }
+  const apprByTc = {};
+  for (const ap of (d.approvals || [])) apprByTc[ap.tool_call_id] = ap;
+
+  for (const m of (d.messages || [])) {
+    if (m.role === "user") {
+      box.insertAdjacentHTML("beforeend", `<div class="msg-bubble msg-user">${escapeHtml(m.content)}</div>`);
+    } else if (m.role === "assistant") {
+      if (m.content) box.insertAdjacentHTML("beforeend", `<div class="msg-bubble msg-assistant">${escapeHtml(m.content)}</div>`);
+      for (const tc of (tcByMsg[m.id] || [])) {
+        appendToolTrace(tc);
+        const ap = apprByTc[tc.id];
+        if (ap && ap.status === "pending") appendApprovalCard(ap);
+      }
+    }
+  }
+  box.scrollTop = box.scrollHeight;
+}
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+}
+function appendToolTrace(tc) {
+  const box = document.getElementById("agStream");
+  const existing = document.getElementById("tc-" + tc.id);
+  const html = `<details class="tool-trace" id="tc-${tc.id}"><summary>⚙ ${escapeHtml(tc.tool_name)} — ${escapeHtml(tc.status)} ${tc.duration_ms ? "(" + tc.duration_ms + "ms)" : ""}</summary><pre>${escapeHtml(JSON.stringify({ arguments: tc.arguments, result: tc.result }, null, 2))}</pre></details>`;
+  if (existing) existing.outerHTML = html;
+  else box.insertAdjacentHTML("beforeend", html);
+  box.scrollTop = box.scrollHeight;
+}
+function appendApprovalCard(ap) {
+  const box = document.getElementById("agStream");
+  if (document.getElementById("ap-" + ap.id)) return;
+  const html = `<div class="approval-card" id="ap-${ap.id}"><strong>⚠ Approval Required: <code>${escapeHtml(ap.tool_name)}</code></strong><pre>${escapeHtml(JSON.stringify(ap.arguments, null, 2))}</pre><div class="row" style="margin:6px 0 0"><button onclick="decideApproval('${ap.id}','approve')">Approve</button><button class="danger" onclick="decideApproval('${ap.id}','reject')">Reject</button></div></div>`;
+  box.insertAdjacentHTML("beforeend", html);
+  box.scrollTop = box.scrollHeight;
+}
+async function decideApproval(id, decision) {
+  await fetch("/api/agent/approvals/" + id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }) });
+  const el = document.getElementById("ap-" + id);
+  if (el) el.innerHTML = `<strong>${decision === "approve" ? "✔ Approved" : "✖ Rejected"}</strong>`;
+}
+function connectAgentStream(id) {
+  if (AG_ES) { AG_ES.close(); AG_ES = null; }
+  AG_ES = new EventSource("/api/agent/sessions/" + id + "/stream");
+  AG_ES.addEventListener("status", e => {
+    const d = JSON.parse(e.data);
+    document.getElementById("agStatusBadge").textContent = d.status || "idle";
+    document.getElementById("agCancelBtn").style.display = (d.status === "running" || d.status === "waiting_approval") ? "" : "none";
+  });
+  AG_ES.addEventListener("token", e => {
+    const d = JSON.parse(e.data);
+    const box = document.getElementById("agStream");
+    if (!AG_STREAM_BUBBLE) {
+      box.insertAdjacentHTML("beforeend", `<div class="msg-bubble msg-assistant"></div>`);
+      AG_STREAM_BUBBLE = box.lastElementChild;
+    }
+    AG_STREAM_BUBBLE.textContent += d.text || "";
+    box.scrollTop = box.scrollHeight;
+  });
+  AG_ES.addEventListener("tool_start", e => {
+    AG_STREAM_BUBBLE = null;
+    const d = JSON.parse(e.data);
+    appendToolTrace({ id: d.id, tool_name: d.tool_name, arguments: d.arguments, status: "running", result: {} });
+  });
+  AG_ES.addEventListener("tool_result", e => {
+    const d = JSON.parse(e.data);
+    appendToolTrace(d);
+    refreshInspector();
+  });
+  AG_ES.addEventListener("approval_required", e => {
+    appendApprovalCard(JSON.parse(e.data));
+  });
+  AG_ES.addEventListener("assistant_done", () => { AG_STREAM_BUBBLE = null; refreshInspector(); loadAgentSessions(); });
+  AG_ES.addEventListener("error", e => {
+    if (e.data) {
+      const d = JSON.parse(e.data);
+      document.getElementById("agStream").insertAdjacentHTML("beforeend", `<div class="msg-bubble msg-assistant err">${escapeHtml(d.error || "Agent error")}</div>`);
+    }
+  });
+}
+async function sendAgentPrompt() {
+  const inp = document.getElementById("agPromptInput");
+  const prompt = inp.value.trim();
+  if (!prompt) return;
+  if (!AG_SESSION_ID) await createNewAgentSession();
+  if (!AG_SESSION_ID) return;
+  inp.value = "";
+  AG_STREAM_BUBBLE = null;
+  document.getElementById("agStream").insertAdjacentHTML("beforeend", `<div class="msg-bubble msg-user">${escapeHtml(prompt)}</div>`);
+  const pid = document.getElementById("agProviderSel").value;
+  await fetch("/api/agent/sessions/" + AG_SESSION_ID + "/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, provider_id: pid ? Number(pid) : null, lang: LANG })
+  });
+}
+async function cancelAgentTurn() {
+  if (AG_SESSION_ID) await fetch("/api/agent/sessions/" + AG_SESSION_ID + "/cancel", { method: "POST" });
+}
+async function refreshInspector() {
+  const el = document.getElementById("agInspectorBody");
+  if (!el) return;
+  try {
+    const [st, ai, appsR] = await Promise.all([fetch("/api/status").then(r => r.json()), fetch("/api/ai-settings").then(r => r.json()), fetch("/api/apps").then(r => r.json())]);
+    const mem = st.system ? (st.system.memory || "-") : "-";
+    const disk = st.system ? (st.system.disk_root || "-") : "-";
+    const appsCount = (appsR.apps || []).length;
+    const dockCount = (st.docker || []).length;
+    el.innerHTML = `<div><b>Host RAM:</b> ${mem}</div><div><b>Disk /:</b> ${disk}</div><div><b>MCP Server:</b> ${badge(ai.mcp_status)}</div><div><b>n8n:</b> ${badge(ai.n8n_status)}</div><div><b>Apps:</b> ${appsCount} | <b>Docker:</b> ${dockCount}</div>`;
+  } catch (e) { el.textContent = "Inspector unavailable"; }
+}
+setViewMode(VIEW_MODE);
 </script>
 </body>
 </html>"""
@@ -792,6 +1085,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"integrations": list_integrations()})
         if path == "/api/runners":
             return self.send_json(200, {"runners": list_runners()})
+        if path == "/api/tools":
+            tool_registry.initialize()
+            return self.send_json(200, {"tools": tool_registry.list_tools()})
         if path.startswith("/api/operations/"):
             op_id = path[len("/api/operations/"):].strip("/")
             if not op_id or "/" in op_id:
@@ -838,6 +1134,50 @@ class Handler(BaseHTTPRequestHandler):
                 "n8n_status": n8n_status,
                 "mcp_token_configured": bool(env.get("MCP_API_TOKEN", "")),
             })
+        if path == "/api/agent/providers":
+            agent_db.initialize()
+            return self.send_json(200, {"providers": agent_db.list_providers(), "env_fallback": bool(agent_db.resolve_provider())})
+        if path == "/api/agent/sessions":
+            agent_db.initialize()
+            return self.send_json(200, {"sessions": agent_db.list_sessions(user["username"])})
+        if path.startswith("/api/agent/sessions/") and path.endswith("/stream"):
+            agent_db.initialize()
+            sid = path[len("/api/agent/sessions/"):-len("/stream")].strip("/")
+            sess = agent_db.get_session(sid, user["username"])
+            if not sess:
+                return self.send_json(404, {"error": "Session not found"})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            q = agent_orchestrator.subscribe(sid)
+            try:
+                init_payload = json.dumps({"status": sess["status"]})
+                self.wfile.write(f"event: status\ndata: {init_payload}\n\n".encode("utf-8"))
+                self.wfile.flush()
+                while True:
+                    try:
+                        item = q.get(timeout=15)
+                        data_str = json.dumps(item["data"], ensure_ascii=False, default=str)
+                        self.wfile.write(f"event: {item['event']}\ndata: {data_str}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                agent_orchestrator.unsubscribe(sid, q)
+            return
+        if path.startswith("/api/agent/sessions/"):
+            agent_db.initialize()
+            sid = path[len("/api/agent/sessions/"):].strip("/")
+            detail = agent_db.get_session_detail(sid, user["username"])
+            if not detail:
+                return self.send_json(404, {"error": "Session not found"})
+            return self.send_json(200, detail)
         if path == "/api/artifacts":
             ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
             local = [
@@ -1246,6 +1586,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Permission denied"})
         if parsed.path == "/api/artifacts" and not can(user, "artifacts:write"):
             return self.send_json(403, {"error": "Permission denied"})
+        if parsed.path == "/api/agent/providers":
+            if not can(user, "settings:write"): return self.send_json(403, {"error": "Permission denied"})
+            agent_db.initialize()
+            pid = int((qs.get("id") or ["0"])[0] or 0)
+            ok = agent_db.delete_provider(pid)
+            return self.send_json(200 if ok else 404, {"ok": ok})
+        if parsed.path.startswith("/api/agent/sessions/"):
+            agent_db.initialize()
+            sid = parsed.path[len("/api/agent/sessions/"):].strip("/")
+            ok = agent_db.delete_session(sid, user["username"])
+            return self.send_json(200 if ok else 404, {"ok": ok})
         projects = load_projects()
         if parsed.path.startswith("/api/apps/"):
             if not can(user, "projects:write"):
@@ -1288,6 +1639,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     initialize_auth_db()
     initialize_integrations_db()
+    agent_db.initialize()
     service_store.initialize()
     service_artifacts.initialize()
     repo_automation.initialize()

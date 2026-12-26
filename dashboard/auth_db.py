@@ -134,6 +134,13 @@ def revoke_session(raw):
         with connect() as db:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(raw.encode()).hexdigest(),))
 
+def get_user_by_username(username):
+    if not username:
+        return None
+    with connect() as db:
+        row = db.execute("SELECT * FROM users WHERE username=? COLLATE NOCASE AND is_active=1", (username.strip(),)).fetchone()
+        return public_user(row) if row else None
+
 def public_user(row):
     if not row:
         return None
