@@ -1,0 +1,16 @@
+services:
+  mcp-oauth-gateway:
+    image: node:20-alpine
+    container_name: mcp-oauth-gateway
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    command: ["node", "/app/server.mjs"]
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./data:/data
+    mem_limit: 128m
+    cpus: "0.5"
+    security_opt:
+      - no-new-privileges:true

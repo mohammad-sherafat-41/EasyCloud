@@ -1,7 +1,7 @@
 # Mini-Cloud Current-State Architecture Audit
 
 Audit date: 2026-12-22
-Repository: `mohammad-sherafat-41/mini-cloud`
+Repository: `mohammad-sherafat-41/easy-cloud`
 Default branch inspected: `main`
 
 ## Executive summary
