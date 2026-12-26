@@ -21,10 +21,13 @@ DASH_URL = os.environ.get("EASYCLOUD_DASH_URL", "http://127.0.0.1:8090")
 def _read_env_var(key: str) -> str:
     if os.environ.get(key):
         return os.environ[key]
-    if ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            if line.startswith(f"{key}="):
-                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    try:
+        if ENV_FILE.exists():
+            for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+                if line.startswith(f"{key}="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
     return ""
 
 
