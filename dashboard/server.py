@@ -892,7 +892,7 @@ function renderAgentHistory(d) {
   box.scrollTop = box.scrollHeight;
 }
 function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+  return String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 function appendToolTrace(tc) {
   const box = document.getElementById("agStream");
