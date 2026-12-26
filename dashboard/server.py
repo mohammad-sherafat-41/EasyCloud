@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hmac
 import json
 import os
 import re
@@ -6,10 +7,14 @@ import subprocess
 import urllib.parse
 import urllib.request
 import uuid
+import queue
 import sys
 from http.cookies import SimpleCookie
 from integrations_db import initialize as initialize_integrations_db, add_integration, list_integrations, remove_integration, add_runner, list_runners, remove_runner, dispatch as dispatch_runner
-from auth_db import initialize as initialize_auth_db, create_session, get_session, revoke_session, list_users, create_user, update_user, list_audit, audit, can
+from auth_db import initialize as initialize_auth_db, create_session, get_session, revoke_session, get_user_by_username, list_users, create_user, update_user, list_audit, audit, can
+import agent_db
+import agent_orchestrator
+import llm_client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
@@ -3148,6 +3153,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"integrations": list_integrations()})
         if path == "/api/runners":
             return self.send_json(200, {"runners": list_runners()})
+        if path == "/api/tools":
+            tool_registry.initialize()
+            return self.send_json(200, {"tools": tool_registry.list_tools()})
         if path.startswith("/api/operations/"):
             op_id = path[len("/api/operations/"):].strip("/")
             if not op_id or "/" in op_id:
@@ -3280,6 +3288,50 @@ class Handler(BaseHTTPRequestHandler):
                 "n8n_status": n8n_status,
                 "mcp_token_configured": bool(env.get("MCP_API_TOKEN", "")),
             })
+        if path == "/api/agent/providers":
+            agent_db.initialize()
+            return self.send_json(200, {"providers": agent_db.list_providers(), "env_fallback": bool(agent_db.resolve_provider())})
+        if path == "/api/agent/sessions":
+            agent_db.initialize()
+            return self.send_json(200, {"sessions": agent_db.list_sessions(user["username"])})
+        if path.startswith("/api/agent/sessions/") and path.endswith("/stream"):
+            agent_db.initialize()
+            sid = path[len("/api/agent/sessions/"):-len("/stream")].strip("/")
+            sess = agent_db.get_session(sid, user["username"])
+            if not sess:
+                return self.send_json(404, {"error": "Session not found"})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            q = agent_orchestrator.subscribe(sid)
+            try:
+                init_payload = json.dumps({"status": sess["status"]})
+                self.wfile.write(f"event: status\ndata: {init_payload}\n\n".encode("utf-8"))
+                self.wfile.flush()
+                while True:
+                    try:
+                        item = q.get(timeout=15)
+                        data_str = json.dumps(item["data"], ensure_ascii=False, default=str)
+                        self.wfile.write(f"event: {item['event']}\ndata: {data_str}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                agent_orchestrator.unsubscribe(sid, q)
+            return
+        if path.startswith("/api/agent/sessions/"):
+            agent_db.initialize()
+            sid = path[len("/api/agent/sessions/"):].strip("/")
+            detail = agent_db.get_session_detail(sid, user["username"])
+            if not detail:
+                return self.send_json(404, {"error": "Session not found"})
+            return self.send_json(200, detail)
         if path == "/api/artifacts":
             ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
             local = [
@@ -3688,6 +3740,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Permission denied"})
         if parsed.path == "/api/artifacts" and not can(user, "artifacts:write"):
             return self.send_json(403, {"error": "Permission denied"})
+        if parsed.path == "/api/agent/providers":
+            if not can(user, "settings:write"): return self.send_json(403, {"error": "Permission denied"})
+            agent_db.initialize()
+            pid = int((qs.get("id") or ["0"])[0] or 0)
+            ok = agent_db.delete_provider(pid)
+            return self.send_json(200 if ok else 404, {"ok": ok})
+        if parsed.path.startswith("/api/agent/sessions/"):
+            agent_db.initialize()
+            sid = parsed.path[len("/api/agent/sessions/"):].strip("/")
+            ok = agent_db.delete_session(sid, user["username"])
+            return self.send_json(200 if ok else 404, {"ok": ok})
         projects = load_projects()
         if parsed.path.startswith("/api/apps/"):
             if not can(user, "projects:write"):
@@ -3730,6 +3793,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     initialize_auth_db()
     initialize_integrations_db()
+    agent_db.initialize()
     service_store.initialize()
     service_artifacts.initialize()
     repo_automation.initialize()
