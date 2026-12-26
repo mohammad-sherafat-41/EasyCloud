@@ -7,13 +7,13 @@ services:
     env_file:
       - .env
     environment:
-      - N8N_HOST=cloud.example.com
+      - N8N_HOST=${EASYCLOUD_DOMAIN:-cloud.example.com}
       - N8N_PORT=5678
       - N8N_PROTOCOL=https
       - N8N_PATH=/n8n/
-      - WEBHOOK_URL=https://cloud.example.com/n8n/
-      - GENERIC_TIMEZONE=Asia/Tehran
-      - TZ=Asia/Tehran
+      - WEBHOOK_URL=https://${EASYCLOUD_DOMAIN:-cloud.example.com}/n8n/
+      - GENERIC_TIMEZONE=${EASYCLOUD_TIMEZONE:-UTC}
+      - TZ=${EASYCLOUD_TIMEZONE:-UTC}
       - N8N_PROXY_HOPS=1
     volumes:
       - /opt/apps/ai-automation/n8n_data:/home/node/.n8n

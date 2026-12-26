@@ -11,13 +11,31 @@ def _cipher():
     if len(key)!=32: raise RuntimeError("DASHBOARD_SECRET_KEY must decode to exactly 32 bytes")
     return AESGCM(key)
 
+def _integration_aad() -> bytes:
+    return (os.environ.get("EASYCLOUD_INTEGRATION_AAD", "easycloud-integration-v1").strip() or "easycloud-integration-v1").encode("utf-8")
+
+def _legacy_integration_aads() -> list[bytes]:
+    raw = os.environ.get("EASYCLOUD_LEGACY_INTEGRATION_AAD", "")
+    return [item.strip().encode("utf-8") for item in raw.split(",") if item.strip()]
+
+def _user_agent() -> str:
+    return os.environ.get("EASYCLOUD_USER_AGENT", "easycloud-dashboard").strip() or "easycloud-dashboard"
+
 def _seal(value):
     nonce=secrets.token_bytes(12)
-    return base64.urlsafe_b64encode(nonce+_cipher().encrypt(nonce,value.encode(),b"easycloud-integration-v1")).decode()
+    return base64.urlsafe_b64encode(nonce+_cipher().encrypt(nonce,value.encode(),_integration_aad())).decode()
 
 def _open(value):
     raw=base64.urlsafe_b64decode(value.encode())
-    return _cipher().decrypt(raw[:12],raw[12:],b"easycloud-integration-v1").decode()
+    cipher=_cipher()
+    aads=[_integration_aad()] + [aad for aad in _legacy_integration_aads() if aad != _integration_aad()]
+    last_exc=None
+    for aad in aads:
+        try:
+            return cipher.decrypt(raw[:12],raw[12:],aad).decode()
+        except Exception as exc:
+            last_exc=exc
+    raise last_exc
 
 def initialize():
     with connect() as db:
@@ -37,7 +55,7 @@ def initialize():
         db.execute("PRAGMA foreign_keys=ON")
 
 def _request(url, token, provider, method="GET", body=None):
-    headers={"Accept":"application/vnd.github+json","User-Agent":"easycloud-dashboard"}
+    headers={"Accept":"application/vnd.github+json","User-Agent":_user_agent()}
     if provider=="github": headers["Authorization"]="Bearer "+token
     else: headers["PRIVATE-TOKEN"]=token
     data=json.dumps(body).encode() if body is not None else None
