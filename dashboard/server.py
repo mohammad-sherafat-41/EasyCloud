@@ -162,7 +162,7 @@ HTML = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Mini Cloud — Iran VPS</title>
+<title>Easy Cloud</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/font-face.css" rel="stylesheet" />
@@ -551,9 +551,9 @@ HTML = """<!doctype html>
 <div id="authGate" style="display:flex;position:fixed;inset:0;z-index:100;background:var(--bg);align-items:center;justify-content:center;padding:16px">
   <div class="card" style="width:100%;max-width:400px;margin:0;padding:24px">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-      <div class="brand-mark">MC</div>
+      <div class="brand-mark">EC</div>
       <div>
-        <div class="brand-title">Mini Cloud</div>
+        <div class="brand-title">Easy Cloud</div>
         <div class="brand-sub">EasyCloud · Account Access</div>
       </div>
     </div>
@@ -588,9 +588,9 @@ HTML = """<!doctype html>
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-mark">MC</div>
+      <div class="brand-mark">EC</div>
       <div>
-        <div class="brand-title">Mini Cloud</div>
+        <div class="brand-title">Easy Cloud</div>
         <div class="brand-sub">Cloud Console · EasyCloud</div>
       </div>
     </div>
@@ -1019,7 +1019,7 @@ HTML = """<!doctype html>
             </div>
 
             <div class="wiz-step" id="wizStep5" style="display:none">
-              <div class="row" style="font-size:12px;color:var(--muted)">Workflows are saved in Mini Cloud storage (not inside repos). Select workflows to attach &amp; run:</div>
+              <div class="row" style="font-size:12px;color:var(--muted)">Workflows are saved in Easy Cloud storage (not inside repos). Select workflows to attach &amp; run:</div>
               <div class="chips" id="wizWfList"></div>
               <div class="row">
                 <label><input type="checkbox" id="wizRunOnDeploy" checked /> Run selected workflow(s) on create/deploy</label>
@@ -1091,9 +1091,9 @@ HTML = """<!doctype html>
           <div class="row" id="prCustomRow" style="display:none">
             <input id="prCustomCmd" dir="ltr" style="flex:1" placeholder="e.g. ls -la && docker compose ps" />
           </div>
-          <h3>Workflowهای ذخیره‌شده در Mini Cloud و تنظیمات هر مخزن</h3>
+          <h3>Workflowهای ذخیره‌شده در Easy Cloud و تنظیمات هر مخزن</h3>
           <div class="row">
-            <button class="secondary sm" onclick="loadProjectWorkflows()">↻ Refresh Mini Cloud Workflows</button>
+            <button class="secondary sm" onclick="loadProjectWorkflows()">↻ Refresh Easy Cloud Workflows</button>
           </div>
           <div class="table-wrap"><table id="prWfTable"></table></div>
           <h3>تاریخچه اجراها (Recent Runs)</h3>
@@ -1164,7 +1164,7 @@ HTML = """<!doctype html>
               <option value="ubuntu-latest">runs-on: ubuntu-latest</option>
             </select>
             <select id="wfTargetProj" dir="ltr" style="min-width:220px"></select>
-            <button onclick="installWfToProj()">+ Save to Mini Cloud &amp; Attach</button>
+            <button onclick="installWfToProj()">+ Save to Easy Cloud &amp; Attach</button>
             <button class="secondary" onclick="copyWfTpl()" data-i18n="copyYaml">کپی YAML</button>
             <button class="secondary" onclick="dlWfTpl()" data-i18n="dlYaml">دانلود .yml</button>
           </div>
@@ -1173,7 +1173,7 @@ HTML = """<!doctype html>
         </div>
 
         <div class="card">
-          <h2>Workflowهای ذخیره‌شده در Mini Cloud Storage (خارج از مخزن)</h2>
+          <h2>Workflowهای ذخیره‌شده در Easy Cloud Storage (خارج از مخزن)</h2>
           <div class="row">
             <button class="secondary sm" onclick="loadMcWorkflows()">↻ Refresh Storage</button>
           </div>
@@ -1462,7 +1462,7 @@ function openPanel(id) {
   localStorage.setItem("dash_panel", CURRENT_PANEL);
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + CURRENT_PANEL));
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.panel === CURRENT_PANEL));
-  document.getElementById("pageTitle").textContent = I18N[LANG][PANEL_TITLE_KEY[CURRENT_PANEL]] || "Mini Cloud";
+  document.getElementById("pageTitle").textContent = I18N[LANG][PANEL_TITLE_KEY[CURRENT_PANEL]] || "Easy Cloud";
   toggleSidebar(false);
 }
 
@@ -1479,7 +1479,7 @@ function applyPrefs() {
   document.querySelectorAll("[data-ref-btn]").forEach(b => b.classList.toggle("active", Number(b.dataset.refBtn) === REFRESH_MS));
   const t = I18N[LANG];
   document.querySelectorAll("[data-i18n]").forEach(el => { if (t[el.dataset.i18n]) el.textContent = t[el.dataset.i18n]; });
-  document.getElementById("pageTitle").textContent = t[PANEL_TITLE_KEY[CURRENT_PANEL]] || "Mini Cloud";
+  document.getElementById("pageTitle").textContent = t[PANEL_TITLE_KEY[CURRENT_PANEL]] || "Easy Cloud";
   if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
   if (REFRESH_MS > 0) REFRESH_TIMER = setInterval(loadStatus, REFRESH_MS);
 }
@@ -1839,7 +1839,7 @@ async function loadMcWorkflows() {
   if (!tbl) return;
   const items = d.workflows || [];
   if (!items.length) {
-    tbl.innerHTML = "<tr><td>هیچ Workflowای در Mini Cloud ذخیره نشده است.</td></tr>";
+    tbl.innerHTML = "<tr><td>هیچ Workflowای در Easy Cloud ذخیره نشده است.</td></tr>";
     return;
   }
   tbl.innerHTML = "<tr><th>Name</th><th>File</th><th>Size</th><th>Storage</th><th>Actions</th></tr>" +
@@ -2159,7 +2159,7 @@ async function loadProjectWorkflows() {
   const d = await r.json();
   const tbl = document.getElementById("prWfTable");
   if (!d.workflows || !d.workflows.length) {
-    tbl.innerHTML = "<tr><td>هیچ Workflowای در Mini Cloud برای این مخزن ذخیره نشده است.</td></tr>";
+    tbl.innerHTML = "<tr><td>هیچ Workflowای در Easy Cloud برای این مخزن ذخیره نشده است.</td></tr>";
     return;
   }
   tbl.innerHTML = "<tr><th>Workflow</th><th>File</th><th>Branch Condition</th><th>Path Filter</th><th>Auto on Sync</th><th>Actions</th></tr>" +
@@ -2553,7 +2553,7 @@ async function loadWsPreflight() {
     if (!s1) msgEl.textContent = "گام ۱: هنوز به GitHub متصل نیستید — توکن خود را در کادر زیر وارد کنید:";
     else if (!s2 && repo) msgEl.textContent = `گام ۲: مخزن ${repo} هنوز روی سرور Sync نشده است — دکمه Clone/Sync را بزنید:`;
     else if (!s3) msgEl.textContent = `گام ۳: هنوز سرویسی برای ${app} در کلاستر k3s اجرا نشده — از تب کلاستر دپلوی کنید:`;
-    else if (!s4) msgEl.textContent = `گام ۴ (پیشنهادی): برای ${app} هنوز Workflowای در Mini Cloud متصل نشده — از زیر متصل کنید یا اکشن را اجرا کنید:`;
+    else if (!s4) msgEl.textContent = `گام ۴ (پیشنهادی): برای ${app} هنوز Workflowای در Easy Cloud متصل نشده — از زیر متصل کنید یا اکشن را اجرا کنید:`;
     else msgEl.textContent = `✓ همه مراحل برای ${app} آماده است — می‌توانید سرویس را مدیریت یا بیلد/APK اجرا کنید.`;
   }
   const wfSel = document.getElementById("wsInlineWfSel");

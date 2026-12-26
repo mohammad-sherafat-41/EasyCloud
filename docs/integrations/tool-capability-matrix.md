@@ -1,7 +1,7 @@
 # Mini-Cloud Tool Capability Matrix
 
 Audit date: 2026-12-22
-Repository: `mohammad-sherafat-41/mini-cloud`
+Repository: `mohammad-sherafat-41/easy-cloud`
 
 Status values:
 - **Implemented**: code is present in the inspected repository.
