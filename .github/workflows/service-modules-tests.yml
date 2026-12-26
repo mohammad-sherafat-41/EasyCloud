@@ -28,4 +28,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run service and integration platform tests
+        env:
+          SERVICE_DATABASE_ROOT: ${{ runner.temp }}/service_db
         run: python -m unittest discover -s tests -v

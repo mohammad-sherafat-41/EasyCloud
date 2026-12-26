@@ -27,7 +27,7 @@ on:
       port:
         description: Service port
         required: false
-        default: "8090"
+        default: "18090"
       dry_run:
         description: Preview manifests/commands without applying
         required: false
@@ -42,6 +42,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate setup script and run unit tests
+        env:
+          SERVICE_DATABASE_ROOT: ${{ runner.temp }}/service_db
         run: |
           bash -n deploy/easycloud-setup.sh
           python3 -m unittest discover -s tests -q
