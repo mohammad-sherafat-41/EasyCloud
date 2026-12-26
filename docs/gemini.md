@@ -18,7 +18,7 @@ Add to `~/.gemini/settings.json` (or `mcp_config.json`):
 
 ## 2. System / Workspace Instructions (Paste into `GEMINI.md`)
 ```markdown
-# Iran VPS Infrastructure Context (`easycloud-host`)
+# EasyCloud Infrastructure Context (`easycloud-host`)
 
 Use the `easycloud-host` MCP server to manage server health, projects, GitHub repo deployments, and n8n workflows (`https://cloud.example.com/n8n/`).
 

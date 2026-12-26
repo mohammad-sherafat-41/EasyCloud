@@ -72,7 +72,7 @@ class AppsWizardTests(unittest.TestCase):
         app = apps.create_app(
             name="web-portal",
             source_type="docker_image",
-            source_config={"image": "ghcr.io/mohammad-sherafat-41/web", "tag": "v1.2.0"},
+            source_config={"image": "ghcr.io/example-org/web", "tag": "v1.2.0"},
             domain="portal.example.com",
             runtime_config={"port": 8080, "replicas": 2},
             target_type="k8s",

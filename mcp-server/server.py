@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Streamable HTTP MCP Server for Iran VPS & n8n (Bearer Token protected)."""
+"""Streamable HTTP MCP Server for EasyCloud & n8n (Bearer Token protected)."""
 import json
 import os
 import subprocess
@@ -7,8 +7,9 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ENV_FILE = Path("/opt/apps/ai-automation/.env")
-DASH_URL = "http://127.0.0.1:8090"
+ENV_FILE = Path(os.environ.get("EASYCLOUD_AI_ENV_FILE", "/opt/apps/ai-automation/.env"))
+DASH_URL = os.environ.get("EASYCLOUD_DASH_URL", "http://127.0.0.1:8090")
+MCP_SERVER_NAME = os.environ.get("EASYCLOUD_MCP_NAME", "easycloud-host-mcp").strip() or "easycloud-host-mcp"
 
 def load_token() -> str:
     if os.environ.get("MCP_API_TOKEN"):
@@ -24,12 +25,12 @@ MCP_TOKEN = load_token()
 TOOLS = [
     {
         "name": "server_status",
-        "description": "Get Iran VPS system resources (RAM, disk, load), systemd services, k8s readiness, and Docker containers.",
+        "description": "Get EasyCloud host system resources (RAM, disk, load), systemd services, k8s readiness, and Docker containers.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "list_projects",
-        "description": "List all configured projects and services on Iran VPS along with available GitHub repositories.",
+        "description": "List all configured projects and services on EasyCloud along with available GitHub repositories.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
@@ -38,7 +39,7 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "projectId": {"type": "string", "description": "Project ID (e.g. 'eshghaye' or 'hoosh')"},
+                "projectId": {"type": "string", "description": "Project ID (e.g. 'web-app' or 'api-service')"},
                 "serviceId": {"type": "string", "description": "Service ID inside the project"},
             },
             "required": ["projectId", "serviceId"],
@@ -117,7 +118,7 @@ TOOLS = [
     },
     {
         "name": "trigger_n8n_webhook",
-        "description": "Trigger an n8n webhook workflow on Iran VPS by webhook path.",
+        "description": "Trigger an n8n webhook workflow on EasyCloud by webhook path.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -200,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             return self.send_json(401, {"error": "Unauthorized"})
         return self.send_json(200, {
-            "name": "easycloud-host-mcp",
+            "name": MCP_SERVER_NAME,
             "version": "1.0.0",
             "transport": "streamable-http",
             "tools": [t["name"] for t in TOOLS],
@@ -227,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "easycloud-host-mcp", "version": "1.0.0"},
+                    "serverInfo": {"name": MCP_SERVER_NAME, "version": "1.0.0"},
                 },
             })
         if method == "notifications/initialized":

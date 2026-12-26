@@ -18,7 +18,7 @@ Add to `~/.claude.json` or `claude_desktop_config.json`:
 
 ## 2. Project Instructions (Paste into `CLAUDE.md` or Project Prompt)
 ```markdown
-# Iran VPS Operations (`easycloud-host`)
+# EasyCloud Operations (`easycloud-host`)
 
 You manage projects, services, deployments, and n8n workflows on `easycloud-host` (`https://cloud.example.com/`) using the `easycloud-host` MCP server.
 

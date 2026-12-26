@@ -52,9 +52,15 @@ PROJECTS_FILE = BASE_DIR / "projects.json"
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 AI_ENV_FILE = Path("/opt/apps/ai-automation/.env")
 AI_COMPOSE_DIR = Path("/opt/apps/ai-automation")
+EASYCLOUD_HOST_NAME = os.environ.get("EASYCLOUD_HOST_NAME", "easycloud-host").strip() or "easycloud-host"
+EASYCLOUD_DOMAIN = os.environ.get("EASYCLOUD_DOMAIN", "cloud.example.com").strip() or "cloud.example.com"
+EASYCLOUD_MCP_SERVICE = os.environ.get("EASYCLOUD_MCP_SERVICE", f"{EASYCLOUD_HOST_NAME}-mcp").strip() or "easycloud-host-mcp"
+EASYCLOUD_MCP_URL = os.environ.get("EASYCLOUD_MCP_URL", f"https://{EASYCLOUD_DOMAIN}/mcp").strip()
+EASYCLOUD_N8N_URL = os.environ.get("EASYCLOUD_N8N_URL", f"https://{EASYCLOUD_DOMAIN}/n8n/").strip()
 REPOS = [
-    "example-org/sample-android-app",
-    "example-org/sample-monorepo",
+    repo.strip()
+    for repo in os.environ.get("EASYCLOUD_DEFAULT_REPOS", "").split(",")
+    if repo.strip()
 ]
 
 SAFE_NAME = re.compile(r"^[a-zA-Z0-9._-]+$")
@@ -158,7 +164,7 @@ HTML = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Iran VPS Dashboard</title>
+<title>EasyCloud Dashboard</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/font-face.css" rel="stylesheet" />
@@ -216,7 +222,7 @@ HTML = """<!doctype html>
   <div class="card">
     <h2>مدیریت پروژه‌ها و استقرار از GitHub</h2>
     <div class="row">
-      <input id="newProjName" placeholder="نام پروژه (مثلاً Eshghaye Sevomi)" />
+      <input id="newProjName" placeholder="نام پروژه (مثلاً Demo App)" />
       <input id="newProjDesc" placeholder="توضیح کوتاه" />
       <button onclick="addProject()">+ ساخت پروژه</button>
     </div>
@@ -300,7 +306,7 @@ HTML = """<!doctype html>
     <h3 style="font-size:14px;color:#cbd5e1">اتصال حساب ارائه‌دهنده</h3>
     <div class="row">
       <select id="provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
-      <input id="integrationName" placeholder="نام اتصال (مثلاً Sherafat GitHub)" />
+      <input id="integrationName" placeholder="نام اتصال (مثلاً Primary GitHub)" />
       <input id="integrationToken" type="password" placeholder="Personal Access Token" autocomplete="off" />
       <input id="integrationBase" placeholder="GitLab URL (اختیاری: https://gitlab.com)" dir="ltr" />
       <button onclick="createIntegration()">اتصال و اعتبارسنجی</button>
@@ -332,7 +338,7 @@ const I18N = {
     noCont: "کانتینری در حال اجرا نیست"
   },
   en: {
-    title: "Iran VPS — Projects, Services & GitHub Actions",
+    title: "EasyCloud — Projects, Services & GitHub Actions",
     res: "Server Resources", svcs: "Services", k8s: "Kubernetes Readiness",
     projTitle: "Projects & GitHub Repository Deploy",
     addProj: "+ Add Project", delProj: "Delete Project", addSvc: "+ Add Service",
@@ -497,9 +503,10 @@ async function loadAiSettings() {
   const d = await r.json();
   AI_TOKEN = "";
   const masked = d.mcp_token_configured ? "•••••••••••• (configured)" : "-";
+  const hostKey = d.host_name || "easycloud-host";
   const cfg = JSON.stringify({
     mcpServers: {
-      "easycloud-host": {
+      [hostKey]: {
         url: d.mcp_url,
         headers: { Authorization: "Bearer " + (SHOW_TOKEN ? AI_TOKEN : "<YOUR_MCP_TOKEN>") }
       }
@@ -696,7 +703,7 @@ setInterval(loadStatus, 15000);
 </body>
 </html>"""
 
-LOGIN_HTML = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود | Iran VPS</title><style>body{margin:0;background:#0f172a;color:#e2e8f0;font-family:Tahoma;display:grid;place-items:center;min-height:100vh}.box{width:min(360px,calc(100% - 48px));background:#1e293b;border:1px solid #334155;border-radius:14px;padding:24px}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0}button{background:#0284c7;border:0;cursor:pointer;font-weight:bold}#err{color:#fca5a5}</style><div class="box"><h2>ورود به داشبورد</h2><form id="login"><input name="username" autocomplete="username" placeholder="نام کاربری" required><input name="password" type="password" autocomplete="current-password" placeholder="رمز عبور" required><button>ورود امن</button></form><div id="err"></div></div><script>document.getElementById('login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:f.get('username'),password:f.get('password')})});const d=await r.json();if(r.ok)location.reload();else document.getElementById('err').textContent=d.error||'ورود ناموفق بود';});</script></html>"""
+LOGIN_HTML = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود | EasyCloud</title><style>body{margin:0;background:#0f172a;color:#e2e8f0;font-family:Tahoma;display:grid;place-items:center;min-height:100vh}.box{width:min(360px,calc(100% - 48px));background:#1e293b;border:1px solid #334155;border-radius:14px;padding:24px}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0}button{background:#0284c7;border:0;cursor:pointer;font-weight:bold}#err{color:#fca5a5}</style><div class="box"><h2>ورود به داشبورد</h2><form id="login"><input name="username" autocomplete="username" placeholder="نام کاربری" required><input name="password" type="password" autocomplete="current-password" placeholder="رمز عبور" required><button>ورود امن</button></form><div id="err"></div></div><script>document.getElementById('login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:f.get('username'),password:f.get('password')})});const d=await r.json();if(r.ok)location.reload();else document.getElementById('err').textContent=d.error||'ورود ناموفق بود';});</script></html>"""
 
 class Handler(BaseHTTPRequestHandler):
     def current_user(self):
@@ -829,11 +836,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"projects": load_projects(), "repos": load_repos()})
         if path == "/api/ai-settings":
             env = read_ai_env()
-            mcp_status = cmd("systemctl is-active easycloud-host-mcp") or "inactive"
+            mcp_status = cmd(f"systemctl is-active {EASYCLOUD_MCP_SERVICE}") or "inactive"
             n8n_status = cmd("docker inspect -f '{{.State.Status}}' ai-automation-n8n-1") or "stopped"
             return self.send_json(200, {
-                "mcp_url": "https://cloud.example.com/mcp",
-                "n8n_url": "https://cloud.example.com/n8n/",
+                "host_name": EASYCLOUD_HOST_NAME,
+                "mcp_url": EASYCLOUD_MCP_URL,
+                "n8n_url": EASYCLOUD_N8N_URL,
                 "mcp_status": mcp_status,
                 "n8n_status": n8n_status,
                 "mcp_token_configured": bool(env.get("MCP_API_TOKEN", "")),
@@ -1077,8 +1085,8 @@ class Handler(BaseHTTPRequestHandler):
             new_tok = secrets.token_hex(32)
             env["MCP_API_TOKEN"] = new_tok
             write_ai_env(env)
-            rc, out = run_cmd(["systemctl", "restart", "easycloud-host-mcp"])
-            audit(user, "mcp_token_rotated", "easycloud-host-mcp", self.client_address[0])
+            rc, out = run_cmd(["systemctl", "restart", EASYCLOUD_MCP_SERVICE])
+            audit(user, "mcp_token_rotated", EASYCLOUD_MCP_SERVICE, self.client_address[0])
             return self.send_json(200 if rc == 0 else 500, {"ok": rc == 0, "mcp_api_token": new_tok if rc == 0 else None, "output": out})
         if path == "/api/ai-settings/n8n-action":
             if not can(user, "settings:write"): return self.send_json(403, {"error": "Permission denied"})

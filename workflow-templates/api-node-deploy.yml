@@ -32,8 +32,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -p "${{ secrets.DEPLOY_PORT || '9011' }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "${{ secrets.DEPLOY_PORT || '22' }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
           rsync -az --delete --exclude '.git/' --exclude '.env' --exclude 'node_modules/' \
-            -e "ssh -p ${{ secrets.DEPLOY_PORT || '9011' }}" ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/"
-          ssh -p "${{ secrets.DEPLOY_PORT || '9011' }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            -e "ssh -p ${{ secrets.DEPLOY_PORT || '22' }}" ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/"
+          ssh -p "${{ secrets.DEPLOY_PORT || '22' }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "cd ${{ secrets.DEPLOY_PATH }} && docker compose up -d --build --remove-orphans"
