@@ -1469,6 +1469,7 @@ function openPanel(id) {
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.panel === CURRENT_PANEL));
   document.getElementById("pageTitle").textContent = I18N[LANG][PANEL_TITLE_KEY[CURRENT_PANEL]] || "Easy Cloud";
   toggleSidebar(false);
+  if (CURRENT_PANEL === "ai-mcp" || CURRENT_PANEL === "ai-n8n") loadAiSettings();
 }
 
 function applyPrefs() {
@@ -1726,8 +1727,18 @@ async function loadArtifacts() {
 async function delArt(name) { await fetch("/api/artifacts?file=" + encodeURIComponent(name), { method:"DELETE" }); loadArtifacts(); }
 
 async function loadAiSettings() {
-  const r = await fetch("/api/ai-settings");
-  const d = await r.json();
+  let d;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch("/api/ai-settings", { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    d = await r.json();
+  } catch (e) {
+    document.getElementById("mcpBox").innerHTML = `<p>بارگذاری تنظیمات MCP ناموفق بود (${e.message}).</p><button class="secondary sm" onclick="loadAiSettings()">تلاش دوباره</button>`;
+    return;
+  }
   AI_TOKEN = d.mcp_api_token || "";
   const masked = AI_TOKEN ? AI_TOKEN.slice(0,8) + "••••••••••••••••" + AI_TOKEN.slice(-6) : "-";
   const cfg = JSON.stringify({
@@ -1760,7 +1771,9 @@ async function loadAiSettings() {
 }
 async function rotateMcpToken() {
   if (!confirm("کلید قبلی MCP از کار می‌افتد. کلید جدید ساخته شود؟")) return;
-  await fetch("/api/ai-settings/rotate-mcp-token", { method:"POST" });
+  const rr = await fetch("/api/ai-settings/rotate-mcp-token", { method:"POST" });
+  const rd = await rr.json().catch(() => ({}));
+  if (rd.mcp_api_token) { AI_TOKEN = rd.mcp_api_token; }
   SHOW_TOKEN = true; loadAiSettings();
 }
 async function n8nAct(action) {
@@ -3198,6 +3211,14 @@ class Handler(BaseHTTPRequestHandler):
                 "repos": deploy_targets.list_cached_repos(REPOS_FILE),
                 "source": "cache",
             })
+        if path == "/api/github/repos/sync":
+            if not can(user, "settings:write"): return self.send_json(403, {"error": "Permission denied"})
+            tok = _read_gh_token()
+            if not tok:
+                return self.send_json(200, {"ok": False, "connected": False, "error": "no_token", "repo_count": len(load_repos())})
+            res = deploy_targets.fetch_github_repos_with_fallback(tok, REPOS_FILE)
+            repos = res.get("repos", [])
+            return self.send_json(200, {"ok": res.get("source") == "github_api", "source": res.get("source"), "error": res.get("error"), "repo_count": len(repos), "repos": repos})
         if path == "/api/github/token":
             if not can(user, "settings:write"): return self.send_json(403, {"error": "Permission denied"})
             tok = str(data.get("token", "")).strip()
@@ -3279,8 +3300,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"projects": load_projects(), "repos": load_repos()})
         if path == "/api/ai-settings":
             env = read_ai_env()
-            mcp_status = cmd("systemctl is-active easycloud-host-mcp") or "inactive"
-            n8n_status = cmd("docker inspect -f '{{.State.Status}}' ai-automation-n8n-1") or "stopped"
+            mcp_status = cmd("systemctl is-active easycloud-host-mcp", timeout=2) or "inactive"
+            n8n_status = cmd("docker inspect -f '{{.State.Status}}' ai-automation-n8n-1", timeout=2) or "stopped"
             return self.send_json(200, {
                 "mcp_url": "https://cloud.example.com/mcp",
                 "n8n_url": "https://cloud.example.com/n8n/",

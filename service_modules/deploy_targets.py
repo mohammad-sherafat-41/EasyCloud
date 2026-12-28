@@ -229,17 +229,32 @@ def fetch_github_repos_with_fallback(token: str | None, cache_file: Path) -> dic
     if not token:
         return {"source": "cache", "repos": cached}
     try:
-        req = urllib.request.Request(
-            "https://api.github.com/user/repos?per_page=100&sort=updated",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "easycloud-wizard",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        live = sorted({str(r["full_name"]) for r in data if isinstance(r, dict) and r.get("full_name")})
+        live_set: set[str] = set()
+        page = 1
+        while page <= 20:  # hard cap: 2000 repos
+            req = urllib.request.Request(
+                f"https://api.github.com/user/repos?per_page=100&sort=updated&page={page}",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": "easycloud-wizard",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(data, list) or not data:
+                break
+            live_set.update(str(r["full_name"]) for r in data if isinstance(r, dict) and r.get("full_name"))
+            if len(data) < 100:
+                break
+            page += 1
+        live = sorted(live_set)
+        if live:
+            try:
+                cache_file.parent.mkdir(parents=True, exist_ok=True)
+                cache_file.write_text(json.dumps([{"repo": r} for r in live], ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                pass
         return {"source": "github_api", "repos": live or cached}
     except Exception as exc:
         return {"source": "cache_fallback", "error": str(exc), "repos": cached}
